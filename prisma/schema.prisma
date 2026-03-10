@@ -1,0 +1,127 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  discordId       String           @id @map("discord_id")
+  username        String
+  currentStreak   Int              @default(0) @map("current_streak")
+  lastWorkoutDate DateTime?        @map("last_workout_date")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+  settings        UserSettings?
+  plans           WorkoutPlan[]
+  sessions        WorkoutSession[]
+  personalBests   PersonalBest[]
+
+  @@map("users")
+}
+
+model UserSettings {
+  discordId            String @id @map("discord_id")
+  preferredUnit        String @default("kg") @map("preferred_unit")
+  notificationsEnabled Boolean @default(true) @map("notifications_enabled")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+  user                 User @relation(fields: [discordId], references: [discordId], onDelete: Cascade)
+
+  @@map("user_settings")
+}
+
+model Exercise {
+  id           Int            @id @default(autoincrement())
+  name         String         @unique
+  muscleGroup  String         @map("muscle_group")
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+  planExercises PlanExercise[]
+  exerciseLogs ExerciseLog[]
+  personalBests PersonalBest[]
+
+  @@map("exercises")
+}
+
+model WorkoutPlan {
+  id          Int            @id @default(autoincrement())
+  discordId   String         @map("discord_id")
+  planName    String         @map("plan_name")
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+  user        User           @relation(fields: [discordId], references: [discordId], onDelete: Cascade)
+  exercises   PlanExercise[]
+  sessions    WorkoutSession[]
+
+  @@index([discordId])
+  @@map("workout_plans")
+}
+
+model PlanExercise {
+  id         Int        @id @default(autoincrement())
+  planId     Int        @map("plan_id")
+  exerciseId Int        @map("exercise_id")
+  orderIndex Int        @default(1) @map("order_index")
+  targetSets Int        @map("target_sets")
+  targetReps Int        @map("target_reps")
+  targetLoad Float      @map("target_load")
+  restSeconds Int       @default(90) @map("rest_seconds")
+  notes      String?    @map("notes")
+  createdAt  DateTime   @default(now()) @map("created_at")
+  updatedAt  DateTime   @updatedAt @map("updated_at")
+  plan       WorkoutPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  exercise   Exercise   @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+
+  @@index([planId])
+  @@map("plan_exercises")
+}
+
+model WorkoutSession {
+  id          Int          @id @default(autoincrement())
+  discordId   String       @map("discord_id")
+  planId      Int?         @map("plan_id")
+  sessionDate DateTime     @map("session_date")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+  user        User         @relation(fields: [discordId], references: [discordId], onDelete: Cascade)
+  plan        WorkoutPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
+  logs        ExerciseLog[]
+
+  @@index([planId])
+  @@index([discordId, sessionDate])
+  @@map("workout_sessions")
+}
+
+model ExerciseLog {
+  id         Int            @id @default(autoincrement())
+  sessionId  Int            @map("session_id")
+  exerciseId Int            @map("exercise_id")
+  actualSets Int            @map("actual_sets")
+  actualLoad Float          @map("actual_load")
+  createdAt  DateTime       @default(now()) @map("created_at")
+  updatedAt  DateTime       @updatedAt @map("updated_at")
+  session    WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  exercise   Exercise       @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+
+  @@index([sessionId])
+  @@map("exercise_logs")
+}
+
+model PersonalBest {
+  id         Int      @id @default(autoincrement())
+  discordId  String   @map("discord_id")
+  exerciseId Int      @map("exercise_id")
+  maxLoad    Float    @map("max_load")
+  achievedAt DateTime @map("achieved_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+  user       User     @relation(fields: [discordId], references: [discordId], onDelete: Cascade)
+  exercise   Exercise @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+
+  @@unique([discordId, exerciseId])
+  @@index([discordId, exerciseId])
+  @@map("personal_bests")
+}
